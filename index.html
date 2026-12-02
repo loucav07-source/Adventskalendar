@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="lb">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#000000" id="themeColorMeta">
+  
+  <!-- iPhone / iOS Safari & Link-Vorschau (iMessage / WhatsApp) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta property="og:title" content="System Boot...">
+  <meta property="og:description" content="> Access Restricted">
+  <title>System Boot...</title>
+  
+  <!-- Editorial Fonts: Instrument Serif (inkl. Italic) & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    html, body {
+      height: 100dvh;
+      overflow: hidden;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    /* Startzustand: BIOS / Terminal Look */
+    body {
+      font-family: 'Courier New', Courier, monospace;
+      background: #000000;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+      transition: background 1.6s ease;
+    }
+
+    /* Weihnachtlicher Zustand: Sehr dunkles Tannengrün */
+    body.christmas-mode {
+      font-family: 'Instrument Serif', Georgia, serif;
+      background: radial-gradient(circle at 50% 35%, #07170f 0%, #020805 100%);
+      text-align: center;
+    }
+
+    /* Feine Papier-Textur (Subtle Grain) im Weihnachtsmodus */
+    body.christmas-mode::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    /* ==================== SCHRITT 1: BIOS Passwort ==================== */
+    #biosScreen {
+      width: 100%;
+      max-width: 480px;
+      text-align: left;
+      z-index: 10;
+    }
+    .prompt-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 1.05rem;
+      letter-spacing: 0.5px;
+    }
+    .prompt-label {
+      white-space: nowrap;
+    }
+    /* Mindestens 16px verhindert das automatische Hineinzoomen in iOS Safari */
+    .bios-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid #555;
+      border-radius: 0;
+      color: #ffffff;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 16px;
+      outline: none;
+      width: 145px;
+      padding: 4px;
+      caret-color: #ffffff;
+      transition: border-color 0.2s ease;
+    }
+    .bios-input:focus {
+      border-bottom: 1px solid #ffffff;
+    }
+    .bios-btn {
+      background: transparent;
+      border: 1px solid #ffffff;
+      color: #ffffff;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 0.85rem;
+      padding: 6px 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: all 0.2s ease;
+    }
+    .bios-btn:hover {
+      background: #ffffff;
+      color: #000000;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake {
+      animation: shake 0.35s ease;
+    }
+
+    .bios-status {
+      font-size: 0.9rem;
+      margin-top: 14px;
+      min-height: 20px;
+    }
+    .bios-status.error { color: #ff5555; }
+    .bios-status.success { color: #3da36d; }
+
+    .bios-hint {
+      margin-top: 18px;
+      font-size: 0.85rem;
+      color: #7a7a7a;
+      text-align: left;
+    }
+
+    /* ==================== SCHRITT 2: WORDLE QUIZ ==================== */
+    #wordleScreen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      max-width: 440px;
+      height: 100%;
+      max-height: 590px;
+      padding: 4px 0;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    .wordle-header {
+      text-align: center;
+      width: 100%;
+    }
+    .wordle-tag {
+      font-size: 0.72rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #3da36d;
+      margin-bottom: 8px;
+    }
+    .wordle-hints {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.82rem;
+      min-height: 36px;
+    }
+    .wordle-hint-1,
+    .wordle-hint-2 {
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .wordle-hint-1 {
+      color: #a3a3a3;
+    }
+    .wordle-hint-2 {
+      color: #d4ba75;
+    }
+    .wordle-hint-1.visible,
+    .wordle-hint-2.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .wordle-msg {
+      font-size: 0.85rem;
+      min-height: 20px;
+      color: #3da36d;
+      margin: 4px 0;
+    }
+    .wordle-msg.error { color: #ff5555; }
+
+    /* 5x5 Buchstaben-Raster */
+    .wordle-grid {
+      display: grid;
+      grid-template-rows: repeat(5, 1fr);
+      gap: 6px;
+      margin: 4px 0;
+    }
+    .wordle-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .tile {
+      width: clamp(44px, 12.5vw, 52px);
+      height: clamp(44px, 12.5vw, 52px);
+      border: 1px solid #333333;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 600;
+      font-size: 1.3rem;
+      text-transform: uppercase;
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.02);
+      transition: transform 0.15s ease, background 0.35s ease, border-color 0.35s ease;
+      user-select: none;
+    }
+    .tile.filled {
+      border-color: #666666;
+      transform: scale(1.04);
+    }
+    .tile.correct {
+      background: #1f6e43;
+      border-color: #2d8a5b;
+      color: #ffffff;
+    }
+    .tile.present {
+      background: #8f7224;
+      border-color: #b59234;
+      color: #ffffff;
+    }
+    .tile.absent {
+      background: #1a1a1a;
+      border-color: #262626;
+      color: #666666;
+    }
+
+    /* Bildschirm-Tastatur (touch-action verhindert Doppel-Tap-Zoom auf iOS) */
+    .keyboard {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .kb-row {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+    }
+    .key {
+      flex: 1;
+      max-width: 38px;
+      height: 43px;
+      background: #1c1c1c;
+      border: 1px solid #2e2e2e;
+      border-radius: 4px;
+      color: #ffffff;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 500;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      touch-action: manipulation;
+      transition: background 0.2s ease, color 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .key:active {
+      transform: scale(0.95);
+    }
+    .key.wide {
+      max-width: 58px;
+      font-size: 0.72rem;
+      letter-spacing: 0.5px;
+    }
+    .key.correct {
+      background: #1f6e43;
+      border-color: #2d8a5b;
+    }
+    .key.present {
+      background: #8f7224;
+      border-color: #b59234;
+    }
+    .key.absent {
+      background: #0f0f0f;
+      border-color: #1a1a1a;
+      color: #4d4d4d;
+    }
+
+    /* ==================== ZWISCHENSCHRITT: Code-Regen ==================== */
+    #matrixCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: none;
+      z-index: 20;
+      opacity: 1;
+      transition: opacity 0.8s ease;
+    }
+
+    /* Minimalistische Schneeflocken */
+    .snowflake {
+      position: fixed;
+      top: -10px;
+      background: #f5f2eb;
+      border-radius: 50%;
+      user-select: none;
+      pointer-events: none;
+      animation: fall linear infinite;
+    }
+    @keyframes fall {
+      0% { transform: translate3d(0, 0, 0); }
+      50% { transform: translate3d(14px, 52vh, 0); }
+      100% { transform: translate3d(-8px, 105vh, 0); }
+    }
+
+    @keyframes envelopeFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    /* ==================== SCHRITT 3: Briefumschlag ==================== */
+    #envelopeSection { 
+      display: none; 
+      flex-direction: column; 
+      align-items: center; 
+      opacity: 0;
+      transition: opacity 1.2s ease;
+      z-index: 5;
+      width: 100%;
+    }
+
+    .envelope-wrapper {
+      position: relative;
+      width: min(340px, 88vw);
+      height: 225px;
+      background: #2b040a;
+      border-radius: 3px;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.9);
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      perspective: 1000px;
+      animation: envelopeFloat 4.5s ease-in-out infinite;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+      outline: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .envelope-wrapper:focus-visible {
+      box-shadow: 0 0 0 2px #d4ba75, 0 30px 70px rgba(0, 0, 0, 0.9);
+    }
+    .envelope-wrapper.open {
+      animation: none;
+      cursor: default;
+      transform: translateY(55px);
+    }
+
+    .envelope-pocket {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+      border-radius: 3px;
+    }
+    .envelope-pocket::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #3c060e 0%, #2f040b 100%);
+      clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 128px;
+      background: #480812;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top;
+      transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1), z-index 0s linear 0.35s;
+      z-index: 4;
+    }
+    .envelope-wrapper.open .flap {
+      transform: rotateX(180deg);
+      z-index: 1;
+    }
+    
+    .seal {
+      position: absolute;
+      top: 102px;
+      width: 44px;
+      height: 44px;
+      background: radial-gradient(circle at 35% 35%, #d4ba75, #7d6322);
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #1f1705;
+      font-family: 'Instrument Serif', serif;
+      font-style: italic;
+      font-size: 1.4rem;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.25);
+      z-index: 5;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .envelope-wrapper:hover .seal {
+      transform: scale(1.06);
+    }
+    .envelope-wrapper.open .seal {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .letter {
+      position: absolute;
+      width: calc(100% - 30px);
+      background: #f7f4ed;
+      color: #161615;
+      padding: 24px 20px 28px;
+      border-radius: 2px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+      border: 1px solid #e3ddd0;
+      z-index: 2;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.25s, opacity 0.45s ease 0.25s;
+      pointer-events: none;
+    }
+    .envelope-wrapper.open .letter {
+      opacity: 1;
+      transform: translateY(-112px);
+    }
+    .letter.raised {
+      z-index: 6;
+      pointer-events: auto;
+    }
+
+    .letter-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.6rem;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: #7c776e;
+      border-bottom: 1px solid rgba(22, 22, 21, 0.08);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+
+    .letter h2 { 
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(1.7rem, 6vw, 1.95rem); 
+      color: #38060d; 
+      margin-bottom: 22px; 
+      line-height: 1.2;
+    }
+    .letter h2 em {
+      font-style: italic;
+    }
+
+    .btn {
+      display: inline-block;
+      background: #07170f;
+      color: #f7f4ed;
+      text-decoration: none;
+      padding: 13px 20px;
+      border-radius: 2px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 500;
+      font-size: 0.7rem;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      touch-action: manipulation;
+      transition: background 0.3s ease, transform 0.2s ease;
+    }
+    .btn:hover {
+      background: #102e1f;
+      transform: translateY(-1px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .snowflake { animation: none; display: none; }
+      .envelope-wrapper { animation: none; }
+      .flap, .letter, .envelope-wrapper { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SCHRITT 1: BIOS / Terminal Passwort-Abfrage -->
+  <div id="biosScreen">
+    <div class="prompt-line" id="promptLine">
+      <span class="prompt-label">&gt; Passwuert:</span>
+      <input type="text" id="pwInput" class="bios-input" autofocus autocomplete="off" onkeyup="if(event.key==='Enter') checkPassword()">
+      <button class="bios-btn" id="submitBtn" onclick="checkPassword()">ENTER</button>
+    </div>
+    <div class="bios-status" id="statusMsg"></div>
+    <div class="bios-hint">(weini sinn mir nach méi zesummekomm)</div>
+  </div>
+
+  <!-- SCHRITT 2: Wordle Security Check -->
+  <div id="wordleScreen">
+    <div class="wordle-header">
+      <div class="wordle-tag">&gt; Security Layer 2 // 5 Buchstawen</div>
+      <div class="wordle-hints">
+        <div class="wordle-hint-1" id="hint1">Tipp 1: Denk un däin Studiengang</div>
+        <div class="wordle-hint-2" id="hint2">Tipp 2: Denk un däin Doheem</div>
+      </div>
+      <div class="wordle-msg" id="wordleMsg"></div>
+    </div>
+
+    <div class="wordle-grid" id="wordleGrid"></div>
+
+    <div class="keyboard" id="keyboard"></div>
+  </div>
+
+  <!-- ZWISCHENSCHRITT: Fallende Code-Wand -->
+  <canvas id="matrixCanvas"></canvas>
+
+  <!-- SCHRITT 3: Briefumschlag -->
+  <div id="envelopeSection">
+    <div
+      class="envelope-wrapper"
+      id="envelope"
+      role="button"
+      tabindex="0"
+      aria-label="Enveloppe opmaachen"
+      onclick="openEnvelope()"
+      onkeydown="if(event.key==='Enter' || event.key===' ') { event.preventDefault(); openEnvelope(); }"
+    >
+      <div class="flap"></div>
+      <div class="seal">L</div>
+      <div class="letter" id="letterCard">
+        <div class="letter-meta">
+          <span>Fir dech</span>
+          <span>Dezember 2026</span>
+        </div>
+        <h2>Vill Spaass mat dengem <em>Adventskalenner</em>, Leonieee :)</h2>
+        <a href="https://www.littlecalendars.com/c/amber-comet-b3ye6sjb9f" target="_blank" rel="noopener" class="btn" id="calendarLink">Adventskalenner opmaachen</a>
+      </div>
+      <div class="envelope-pocket"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentStage = 'bios'; // 'bios' | 'wordle' | 'transition' | 'envelope'
+    let unlocking = false;
+
+    /* ==================== SCHRITT 1: PASSWORT ==================== */
+    function checkPassword() {
+      if (unlocking || currentStage !== 'bios') return;
+
+      const input = document.getElementById('pwInput');
+      const promptLine = document.getElementById('promptLine');
+      const status = document.getElementById('statusMsg');
+
+      const normalized = input.value.trim().replace(/[\s\-\/,]+/g, '.');
+
+      const validEncoded = [
+        'MjguMDEuMjAyNA==', // 28.01.2024
+        'MjguMS4yMDI0',     // 28.1.2024
+        'MjgwMTIwMjQ=',     // 28012024
+        'MjguMDEuMjQ='      // 28.01.24
+      ];
+
+      let encodedInput = '';
+      try {
+        encodedInput = btoa(normalized);
+      } catch (e) {
+        encodedInput = '';
+      }
+
+      if (validEncoded.includes(encodedInput)) {
+        unlocking = true;
+        input.blur();
+        input.disabled = true;
+        document.getElementById('submitBtn').disabled = true;
+        status.className = 'bios-status success';
+        status.textContent = '> ACCESS GRANTED. Loading Layer 2...';
+
+        setTimeout(() => {
+          document.getElementById('biosScreen').style.display = 'none';
+          startWordle();
+        }, 1100);
+      } else {
+        status.className = 'bios-status error';
+        status.textContent = 'ACCESS DENIED - Falscht Passwuert.';
+        input.value = '';
+        input.focus();
+
+        promptLine.classList.remove('shake');
+        void promptLine.offsetWidth;
+        promptLine.classList.add('shake');
+      }
+    }
+
+    /* ==================== SCHRITT 2: WORDLE LOGIK ==================== */
+    const TARGET_WORD = atob('TUFYSUU='); // Lösungswort kodiert
+    const WORD_LENGTH = 5;
+    const MAX_ROWS = 5;
+    let currentRow = 0;
+    let currentGuess = '';
+    let failedGrids = 0;
+    let wordleSolved = false;
+
+    const KEYBOARD_ROWS = [
+      ['Q', 'W', 'E', 'R', 'T', 'Z', 'U', 'I', 'O', 'P'],
+      ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+      ['ENTER', 'Y', 'X', 'C', 'V', 'B', 'N', 'M', '⌫']
+    ];
+
+    function startWordle() {
+      currentStage = 'wordle';
+      const screen = document.getElementById('wordleScreen');
+      initWordleBoard();
+      screen.style.display = 'flex';
+      setTimeout(() => { screen.style.opacity = '1'; }, 40);
+    }
+
+    function initWordleBoard() {
+      const grid = document.getElementById('wordleGrid');
+      grid.innerHTML = '';
+      for (let r = 0; r < MAX_ROWS; r++) {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'wordle-row';
+        rowEl.id = `row-${r}`;
+        for (let c = 0; c < WORD_LENGTH; c++) {
+          const tile = document.createElement('div');
+          tile.className = 'tile';
+          tile.id = `tile-${r}-${c}`;
+          rowEl.appendChild(tile);
+        }
+        grid.appendChild(rowEl);
+      }
+
+      const kb = document.getElementById('keyboard');
+      kb.innerHTML = '';
+      KEYBOARD_ROWS.forEach(rowKeys => {
+        const kbRow = document.createElement('div');
+        kbRow.className = 'kb-row';
+        rowKeys.forEach(k => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'key' + (k.length > 1 ? ' wide' : '');
+          btn.textContent = k;
+          btn.dataset.key = k;
+          btn.onclick = () => handleWordleInput(k);
+          kbRow.appendChild(btn);
+        });
+        kb.appendChild(kbRow);
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (currentStage !== 'wordle' || wordleSolved) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleWordleInput('ENTER');
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleWordleInput('⌫');
+      } else if (/^[a-zA-Z]$/.test(e.key)) {
+        handleWordleInput(e.key.toUpperCase());
+      }
+    });
+
+    function handleWordleInput(key) {
+      if (currentStage !== 'wordle' || wordleSolved) return;
+
+      const msgEl = document.getElementById('wordleMsg');
+
+      if (key === '⌫') {
+        if (currentGuess.length > 0) {
+          currentGuess = currentGuess.slice(0, -1);
+          updateCurrentRowTiles();
+          msgEl.textContent = '';
+        }
+        return;
+      }
+
+      if (key === 'ENTER') {
+        if (currentGuess.length < WORD_LENGTH) {
+          msgEl.className = 'wordle-msg error';
+          msgEl.textContent = '5 Buchstawen aginn';
+          const rowEl = document.getElementById(`row-${currentRow}`);
+          rowEl.classList.remove('shake');
+          void rowEl.offsetWidth;
+          rowEl.classList.add('shake');
+          return;
+        }
+        submitWordleGuess();
+        return;
+      }
+
+      if (currentGuess.length < WORD_LENGTH && /^[A-Z]$/.test(key)) {
+        currentGuess += key;
+        updateCurrentRowTiles();
+        msgEl.textContent = '';
+      }
+    }
+
+    function updateCurrentRowTiles() {
+      for (let c = 0; c < WORD_LENGTH; c++) {
+        const tile = document.getElementById(`tile-${currentRow}-${c}`);
+        const char = currentGuess[c] || '';
+        tile.textContent = char;
+        tile.classList.toggle('filled', char !== '');
+      }
+    }
+
+    function submitWordleGuess() {
+      const guess = currentGuess;
+      const targetChars = TARGET_WORD.split('');
+      const guessChars = guess.split('');
+      const result = Array(WORD_LENGTH).fill('absent');
+      const usedTarget = Array(WORD_LENGTH).fill(false);
+
+      /* 1. Durchgang: Exakte Treffer (Grün) */
+      for (let i = 0; i < WORD_LENGTH; i++) {
+        if (guessChars[i] === targetChars[i]) {
+          result[i] = 'correct';
+          usedTarget[i] = true;
+        }
+      }
+
+      /* 2. Durchgang: Richtiger Buchstabe an falscher Stelle (Gold) */
+      for (let i = 0; i < WORD_LENGTH; i++) {
+        if (result[i] === 'correct') continue;
+        const foundIndex = targetChars.findIndex((ch, idx) => !usedTarget[idx] && ch === guessChars[i]);
+        if (foundIndex !== -1) {
+          result[i] = 'present';
+          usedTarget[foundIndex] = true;
+        }
+      }
+
+      /* Kacheln und Tastatur einfärben */
+      for (let i = 0; i < WORD_LENGTH; i++) {
+        const tile = document.getElementById(`tile-${currentRow}-${i}`);
+        tile.classList.remove('filled');
+        tile.classList.add(result[i]);
+        updateKeyColor(guessChars[i], result[i]);
+      }
+
+      const msgEl = document.getElementById('wordleMsg');
+
+      /* Gewonnen! */
+      if (guess === TARGET_WORD) {
+        wordleSolved = true;
+        currentStage = 'transition';
+        msgEl.className = 'wordle-msg';
+        msgEl.textContent = '> IDENTITY VERIFIED.';
+
+        setTimeout(() => {
+          const screen = document.getElementById('wordleScreen');
+          screen.style.opacity = '0';
+          setTimeout(() => {
+            screen.style.display = 'none';
+            launchChristmasTransition();
+          }, 500);
+        }, 1200);
+        return;
+      }
+
+      currentRow++;
+      currentGuess = '';
+
+      /* Erst wenn ein komplettes Raster (alle 5 Reihen) falsch ist: zurücksetzen & nächsten Tipp freischalten */
+      if (currentRow >= MAX_ROWS) {
+        failedGrids++;
+        msgEl.className = 'wordle-msg error';
+        msgEl.textContent = 'Nach eng Kéier probéieren...';
+
+        if (failedGrids >= 1) {
+          document.getElementById('hint1').classList.add('visible');
+        }
+        if (failedGrids >= 2) {
+          document.getElementById('hint2').classList.add('visible');
+        }
+
+        setTimeout(() => {
+          currentRow = 0;
+          currentGuess = '';
+          msgEl.textContent = '';
+          initWordleBoard();
+        }, 1200);
+      }
+    }
+
+    function updateKeyColor(letter, status) {
+      const keyBtn = document.querySelector(`.key[data-key="${letter}"]`);
+      if (!keyBtn) return;
+
+      const priority = { absent: 1, present: 2, correct: 3 };
+      const currentStatus = keyBtn.dataset.status || '';
+      if ((priority[status] || 0) > (priority[currentStatus] || 0)) {
+        keyBtn.classList.remove('absent', 'present', 'correct');
+        keyBtn.classList.add(status);
+        keyBtn.dataset.status = status;
+      }
+    }
+
+    /* ==================== SCHRITT 3: CODE-REGEN & UMSCHLAG ==================== */
+    function launchChristmasTransition() {
+      playCodeRain(() => {
+        currentStage = 'envelope';
+        document.body.classList.add('christmas-mode');
+        document.getElementById('themeColorMeta').setAttribute('content', '#020805');
+        document.title = 'Iwwerraschung';
+        startSnow();
+        const env = document.getElementById('envelopeSection');
+        env.style.display = 'flex';
+        setTimeout(() => { env.style.opacity = '1'; }, 50);
+      });
+    }
+
+    function startSnow() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      for (let i = 0; i < 32; i++) {
+        const flake = document.createElement('div');
+        flake.className = 'snowflake';
+        const size = (Math.random() * 2 + 1) + 'px';
+        flake.style.width = size;
+        flake.style.height = size;
+        flake.style.left = Math.random() * 100 + 'vw';
+        flake.style.animationDuration = (Math.random() * 12 + 10) + 's';
+        flake.style.animationDelay = Math.random() * 6 + 's';
+        flake.style.opacity = Math.random() * 0.3 + 0.1;
+        document.body.appendChild(flake);
+      }
+    }
+
+    function playCodeRain(onComplete) {
+      const canvas = document.getElementById('matrixCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.style.display = 'block';
+      
+      const dpr = window.devicePixelRatio || 1;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.scale(dpr, dpr);
+
+      const chars = '0128012024LEONIECHRISTMAS<>/{}[];=+-*';
+      const fontSize = 10;
+      const columns = Math.floor(width / fontSize);
+      const drops = Array.from({ length: columns }, () => Math.floor(Math.random() * -25));
+
+      const interval = setInterval(() => {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.fillStyle = '#2d8a5b';
+        ctx.font = fontSize + 'px monospace';
+
+        for (let i = 0; i < drops.length; i++) {
+          const text = chars.charAt(Math.floor(Math.random() * chars.length));
+          ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+          if (drops[i] * fontSize > height && Math.random() > 0.975) {
+            drops[i] = 0;
+          }
+          drops[i]++;
+        }
+      }, 35);
+
+      setTimeout(() => {
+        canvas.style.opacity = '0';
+        onComplete();
+        setTimeout(() => {
+          clearInterval(interval);
+          canvas.style.display = 'none';
+        }, 800);
+      }, 2400);
+    }
+
+    let opened = false;
+    function openEnvelope() {
+      if (opened) return;
+      opened = true;
+      document.getElementById('envelope').classList.add('open');
+
+      setTimeout(() => {
+        document.getElementById('letterCard').classList.add('raised');
+      }, 900);
+    }
+  </script>
+</body>
+</html>
